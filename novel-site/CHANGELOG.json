@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-11-26-all-novels-public",
+    "date": "2026-11-26",
+    "title": "All novels public",
+    "changes": [
+      "Installing this update makes every novel on the site public: guests and Google can see them all again on the home page, browse, genres and search.",
+      "New novels you add later still start hidden; tick them under Site settings → Public novels (or press 👁 Make public on the Novels page)."
+    ]
+  },
+  {
     "id": "2026-11-26-toc-crawlable",
     "date": "2026-11-26",
     "title": "Chapter links for search engines",

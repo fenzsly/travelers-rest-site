@@ -98,6 +98,13 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_novels_hidden'").g
   upsert.run('migrated_novels_hidden', '1');
 }
 
+// One-time change (Nov 2026): every existing novel made public again, so guests and Google can find them all.
+// (New novels still start hidden: make them public under Site settings → Public novels.)
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_all_public_2026_11'").get()) {
+  db.exec('UPDATE novels SET members_only = 0');
+  upsert.run('migrated_all_public_2026_11', '1');
+}
+
 // One-time change (Oct 2026): guests may read 10 chapters before signing up (was 40).
 // A limit that was switched off (0) stays off.
 if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migrated_guest_limit_10'").get()) {

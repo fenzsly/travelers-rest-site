@@ -225,7 +225,9 @@ router.get('/novel/:slug', loadNovel, (req, res) => {
     const end = Math.min(i + TOC_GROUP, numbers.length);
     tocGroups.push({ from: i + 1, to: end, firstNum: numbers[i], lastNum: numbers[end - 1] });
   }
-  const chapters = []; // (the full list now loads per group)
+  // The first group is in the page itself, so search engines can follow those chapter links without running scripts.
+  const chapters = db.prepare(`SELECT c.number, c.volume, c.title, ${RELEASED} AS released_at FROM chapters c
+    WHERE c.novel_id = ? AND ${VISIBLE} ORDER BY c.number LIMIT ?`).all(novel.id, TOC_GROUP);
   const first = db.prepare(`SELECT c.number FROM chapters c WHERE c.novel_id = ? AND ${VISIBLE} ORDER BY c.number ASC LIMIT 1`).get(novel.id);
   const latest = db.prepare(`SELECT c.number, c.title, ${RELEASED} AS released_at FROM chapters c WHERE c.novel_id = ? AND ${VISIBLE} ORDER BY c.number DESC LIMIT 1`).get(novel.id);
   const upcoming = db.prepare(`SELECT c.number, c.title, c.publish_at FROM chapters c WHERE c.novel_id = ? AND NOT ${VISIBLE} ORDER BY c.publish_at ASC LIMIT 5`).all(novel.id);

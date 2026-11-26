@@ -141,10 +141,19 @@
         </ul>
         <h3 class="toc-head">Chapters</h3>
         <div class="toc-groups" data-slug="<%= novel.slug %>">
-          <% tocGroups.forEach((g) => { %>
-            <details class="toc-group" data-from="<%= g.from %>" data-to="<%= g.to %>" data-first="<%= g.firstNum %>" data-last="<%= g.lastNum %>">
+          <% tocGroups.forEach((g, gi) => { %>
+            <details class="toc-group" data-from="<%= g.from %>" data-to="<%= g.to %>" data-first="<%= g.firstNum %>" data-last="<%= g.lastNum %>"<%= gi === 0 ? ' data-loaded=1' : '' %>>
               <summary>Chapters <%= g.from %> - <%= g.to %></summary>
+              <% if (gi === 0) { %>
+              <ul class="chapter-list">
+                <% let lastVol = null; chapters.forEach((c) => { %>
+                  <% if (c.volume && c.volume !== lastVol) { %><li class="vol-head">Volume <%= c.volume %></li><% } lastVol = c.volume; %>
+                  <li><a href="/novel/<%= novel.slug %>/c/<%= u.formatNumber(c.number) %>" data-num="<%= u.formatNumber(c.number) %>"><%= u.chapterLabel(c) %></a><span class="muted small"><% if (u.isRecent(c.released_at)) { %><span class="new-badge">NEW</span> <% } %><%= u.formatDate(c.released_at) %></span></li>
+                <% }) %>
+              </ul>
+              <% } else { %>
               <ul class="chapter-list"><li class="muted small toc-loading">Loading…</li></ul>
+              <% } %>
             </details>
           <% }) %>
         </div>

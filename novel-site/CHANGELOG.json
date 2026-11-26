@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-11-26-toc-crawlable",
+    "date": "2026-11-26",
+    "title": "Chapter links for search engines",
+    "changes": [
+      "The first 250 chapters of every novel are now part of the novel page itself (in the “Chapters 1 - 250” section), so Google can find and follow chapter links without opening anything.",
+      "Later sections still load when opened, so big novels stay fast."
+    ]
+  },
+  {
     "id": "2026-10-30-bot-signups",
     "date": "2026-10-30",
     "title": "Stop bot sign-ups",

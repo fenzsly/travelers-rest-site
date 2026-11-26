@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-11-26-googlebot-never-blocked",
+    "date": "2026-11-26",
+    "title": "Google's crawler is never turned away",
+    "changes": [
+      "The site's flood protection could answer Google's crawler with “busy, try again later” (shown in Search Console as Server error 5xx) or slow it down before it had been confirmed as the real Google. Now anything identifying as Google or Bing is let through while the check runs; only fakes (confirmed by Google's own servers) get normal limits.",
+      "A slow answer when checking whether a visitor is really Google no longer counts as “fake” for an hour; it's re-checked after 2 minutes."
+    ]
+  },
+  {
     "id": "2026-11-26-visibility-all-button",
     "date": "2026-11-26",
     "title": "One button to show or hide all novels",

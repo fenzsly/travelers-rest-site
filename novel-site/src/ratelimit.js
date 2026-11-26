@@ -67,7 +67,7 @@ function middleware(req, res, next) {
 
   const kind = kindOf(req);
   c[kind] += 1;
-  const crawler = require('./guard').isKnownCrawler(ip);
+  const crawler = require('./guard').claimsCrawler(req); // Google/Bing: never shed or banned unless DNS shows they're fake
   const limit = LIMITS[kind] * (crawler ? CRAWLER_FACTOR : 1);
   if (c[kind] > limit) {
     if (!c.struck) {

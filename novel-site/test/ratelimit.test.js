@@ -7,11 +7,11 @@ const path = require('node:path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ratelimit-test-'));
 const rl = require('../src/ratelimit');
 
-function hit(ip, { method = 'GET', url = '/' } = {}) {
+function hit(ip, { method = 'GET', url = '/', ua = '' } = {}) {
   let status = 200;
   let passed = false;
   const res = { set() { return res; }, status(s) { status = s; return res; }, type() { return res; }, send() { return res; } };
-  rl.middleware({ ip, method, path: url, originalUrl: url, headers: {} }, res, () => { passed = true; });
+  rl.middleware({ ip, method, path: url, originalUrl: url, headers: ua ? { 'user-agent': ua } : {} }, res, () => { passed = true; });
   return passed ? 200 : status;
 }
 
@@ -46,4 +46,11 @@ test('flooding for several minutes gets the address banned and logged for the fi
   } finally {
     Date.now = clock;
   }
+});
+
+test('Googlebot is given the crawler allowance while its DNS check runs (a page load must never be refused because of it)', () => {
+  rl.reset();
+  const ua = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+  // 192.0.2.x is a documentation range: the background DNS check finds nothing there, but these pages are already allowed.
+  for (let i = 0; i < rl.LIMITS.page * 2; i++) assert.strictEqual(hit('192.0.2.7', { ua }), 200);
 });

@@ -62,21 +62,25 @@ function classify(req) {
 
 /** True only for genuine search-engine crawlers (user agent AND DNS both check out). */
 async function isVerifiedCrawler(req) {
-  if (!CRAWLER_UA.test(req.get('user-agent') || '')) return false;
+  if (!CRAWLER_UA.test((req.headers && req.headers['user-agent']) || '')) return false;
   const ip = req.ip;
   const hit = crawlerCache.get(ip);
   if (hit && hit.until > Date.now()) return hit.ok;
   let ok = false;
+  let timedOut = false;
   try {
-    const hosts = (await withTimeout(dns.reverse(ip), 2500)) || [];
-    for (const host of hosts) {
+    const hosts = await withTimeout(dns.reverse(ip), 2500);
+    if (hosts === null) timedOut = true;
+    for (const host of hosts || []) {
       if (!CRAWLER_HOSTS.test(host)) continue;
-      const addrs = (await withTimeout(dns.lookup(host, { all: true }), 2500)) || [];
-      if (addrs.some((a) => a.address === ip)) { ok = true; break; }
+      const addrs = await withTimeout(dns.lookup(host, { all: true }), 2500);
+      if (addrs === null) timedOut = true;
+      if ((addrs || []).some((a) => a.address === ip)) { ok = true; break; }
     }
   } catch { /* no reverse DNS: not a verified crawler */ }
   if (crawlerCache.size > 5000) crawlerCache.clear();
-  crawlerCache.set(ip, { ok, until: Date.now() + (ok ? DAY : 3600000) });
+  // A slow DNS answer isn't a "no": try again in 2 minutes instead of treating a real Googlebot as a scraper for an hour.
+  crawlerCache.set(ip, { ok, until: Date.now() + (ok ? DAY : timedOut ? 120000 : 3600000) });
   return ok;
 }
 
@@ -143,6 +147,18 @@ function isKnownCrawler(ip) {
   return !!(hit && hit.ok && hit.until > Date.now());
 }
 
+/**
+ * For rate limits (synchronous): a request that says it's Googlebot/Bingbot is treated gently until DNS proves it fake.
+ * The check starts in the background on its first request, so real crawlers are never turned away while it runs.
+ */
+function claimsCrawler(req) {
+  if (!CRAWLER_UA.test((req.headers && req.headers['user-agent']) || '')) return false;
+  const hit = crawlerCache.get(req.ip);
+  if (hit && hit.until > Date.now()) return hit.ok;
+  isVerifiedCrawler(req).catch(() => {});
+  return true;
+}
+
 /** Addresses that downloaded the most chapters as guests in the last 24 hours (for the admin scraper check). */
 function busiest(limit = 10) {
   const now = Date.now();
@@ -165,4 +181,4 @@ function busiestAccounts(limit = 10) {
 /** For tests. */
 function reset() { crawlerCache.clear(); ipReads.clear(); ipRate.clear(); userReads.clear(); }
 
-module.exports = { enabled, speedLimit, AI_UA, classify, busiestAccounts, accountDailyLimit, busiest, checkChapter, isVerifiedCrawler, isKnownCrawler, guestLimit, reset, PER_MINUTE };
+module.exports = { claimsCrawler, enabled, speedLimit, AI_UA, classify, busiestAccounts, accountDailyLimit, busiest, checkChapter, isVerifiedCrawler, isKnownCrawler, guestLimit, reset, PER_MINUTE };

@@ -3,6 +3,15 @@
   <input type="search" name="q" value="<%= search %>" placeholder="Filter by title or author…" autofocus>
   <button class="btn" type="submit">Search</button>
 </form>
+<% if (totalCount) { const anyHidden = hiddenCount > 0; %>
+<form method="post" action="<%= A('/novels/visibility-all') %>" class="visibility-all"
+      onsubmit="return confirm('<%= anyHidden ? `Make all ${totalCount} novels public? Guests and Google will see them on the home page, browse and search.` : `Hide all ${totalCount} novels from guests on the site? Signed-in readers still see them, and they stay on Google.` %>')">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="members_only" value="<%= anyHidden ? '0' : '1' %>">
+  <button class="btn <%= anyHidden ? 'btn-primary' : '' %>" type="submit"><%= anyHidden ? '👁 Make all public' : '🔒 Hide all' %></button>
+  <span class="muted small"><%= anyHidden ? `${hiddenCount} of ${totalCount} novels hidden from guests` : `All ${totalCount} novels are public` %></span>
+</form>
+<% } %>
 <div class="card flush">
   <% if (!novels.length) { %><div class="empty-state"><p><%= search ? 'No novels match.' : 'No novels yet.' %></p><a class="btn btn-primary" href="<%= A('/novels/new') %>">➕ Add a novel</a></div><% } else { %>
   <table class="table table-lg">

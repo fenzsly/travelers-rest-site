@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-11-26-visibility-all-button",
+    "date": "2026-11-26",
+    "title": "One button to show or hide all novels",
+    "changes": [
+      "The Novels page has one button for every novel at once: “👁 Make all public” while any novel is hidden, and “🔒 Hide all” when they're all public. It asks before changing anything.",
+      "Next to it you can see how many novels are hidden from guests."
+    ]
+  },
+  {
     "id": "2026-11-26-all-novels-public",
     "date": "2026-11-26",
     "title": "All novels public",

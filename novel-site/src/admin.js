@@ -272,6 +272,17 @@ function createAdminApp({ base = '/admin', publicUrl = '', mounted = false } = {
   });
 
   // Quick switch from the Novels list: members only (hidden from guests) or public.
+  // One button for every novel this person manages: make them all public, or hide them all.
+  app.post('/novels/visibility-all', (req, res) => {
+    const hide = req.body.members_only === '1' ? 1 : 0;
+    const ids = novelsFor(req.user).map((n) => n.id);
+    const set = db.prepare('UPDATE novels SET members_only = ? WHERE id = ?');
+    tx(() => { for (const id of ids) set.run(hide, id); });
+    security.log(req, 'novels_visibility', { userId: req.user.id, username: req.user.username, detail: `${ids.length} novels ${hide ? 'hidden' : 'public'}` });
+    req.flash('ok', hide ? `🔒 All ${ids.length} novels are now hidden on the site for guests (they stay on Google).` : `👁 All ${ids.length} novels are now public: guests and Google can find them on the site.`);
+    res.redirect(A('/novels'));
+  });
+
   app.post('/novels/:id/visibility', loadNovel, (req, res) => {
     const hide = req.body.members_only === '1' ? 1 : 0;
     db.prepare('UPDATE novels SET members_only = ? WHERE id = ?').run(hide, req.novel.id);
@@ -310,8 +321,10 @@ function createAdminApp({ base = '/admin', publicUrl = '', mounted = false } = {
   app.get('/novels', (req, res) => {
     const search = String(req.query.q || '').trim().toLowerCase();
     let novels = novelsFor(req.user);
+    const hiddenCount = novels.filter((n) => n.members_only).length;
+    const totalCount = novels.length;
     if (search) novels = novels.filter((n) => `${n.title} ${n.alt_titles} ${n.author}`.toLowerCase().includes(search));
-    res.render('admin/novels', { novels, search });
+    res.render('admin/novels', { novels, search, hiddenCount, totalCount });
   });
 
   app.get('/novels/:id/stats', loadNovel, (req, res) => {

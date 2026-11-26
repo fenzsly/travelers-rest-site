@@ -412,3 +412,4 @@ button.quick-card { font: inherit; text-align: left; cursor: pointer; }
 .user-joined { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
 .pill-bot { background: #fee2e2; color: #991b1b; text-transform: none; } .bot-box { margin-bottom: 12px; }
 .visibility-all { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+.danger-zone { border-color: #fca5a5; } .danger-zone h2 { color: #dc2626; }

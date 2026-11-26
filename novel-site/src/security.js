@@ -50,6 +50,7 @@ function log(req, event, { userId = null, username = '', detail = '' } = {}) {
 }
 
 const EVENT_LABELS = {
+  chapters_deleted: 'Deleted all chapters of a novel',
   novels_visibility: 'Changed visibility of all novels',
   signup_blocked: 'Bot sign-up blocked', bots_deleted: 'Deleted suspected bot accounts',
   backups_pruned: 'Deleted old server backups',

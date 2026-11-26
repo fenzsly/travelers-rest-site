@@ -40,7 +40,7 @@ body.reader-page { background: var(--r-page); }
 :root[data-font="sans"] .chapter-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
 :root[data-font="mono"] .chapter-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(var(--r-size) * .9); }
 :root[data-font="dyslexic"] .chapter-text { font-family: Verdana, Tahoma, "Trebuchet MS", sans-serif; letter-spacing: .02em; word-spacing: .12em; }
-:root[data-align="justify"] .chapter-text p { text-align: justify; hyphens: auto; }
+:root[data-align="justify"] .chapter-text p { text-align: justify; }
 
 .chapter-nav { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
 .chapter-nav .btn { min-width: 110px; }
@@ -172,7 +172,7 @@ body.reader-page { background: var(--r-page); }
 .immersive .ct-full { display: none; }
 .immersive .ct-dash { display: inline; }
 .immersive .chapter-meta { display: none; }
-.immersive .chapter-text { hyphens: auto; -webkit-hyphens: auto; }
+
 .immersive .chapter-text p { margin-bottom: 1.05em; }
 .immersive .reactions, .immersive .chapter-nav-bottom, .immersive .end-note, .immersive .report-error, .immersive .comments { margin-left: 12px; margin-right: 12px; }
 .immersive .chapter-nav-bottom { margin-top: 18px; }
@@ -244,3 +244,6 @@ a.next-pull .np-hint { color: var(--r-text); }
 .reader-bar .rb-step svg { width: 20px; height: 20px; }
 .immersive .rb-step { width: 38px; height: 34px; }
 @media (max-width: 380px) { .immersive .rb-step { width: 32px; } .immersive .rb-actions .icon-btn { width: 34px; } }
+
+/* Never split a word across two lines (whole words move to the next line). Only a single word longer than the line may wrap. */
+.chapter-text, .chapter-text p { hyphens: manual; -webkit-hyphens: manual; word-break: normal; overflow-wrap: break-word; }

@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS content_imports (
   updated_at  INTEGER NOT NULL DEFAULT (unixepoch())
 );
 `);
+// Highest chapter number already added from each package: only newer chapters are added later, so chapters
+// deleted on the site (one by one or with "Delete all chapters") never come back by themselves.
+if (!db.prepare('PRAGMA table_info(content_imports)').all().some((c) => c.name === 'max_number')) {
+  db.exec('ALTER TABLE content_imports ADD COLUMN max_number REAL');
+  db.exec('UPDATE content_imports SET max_number = (SELECT MAX(number) FROM chapters WHERE novel_id = content_imports.novel_id)');
+}
 if (!db.prepare('PRAGMA table_info(content_imports)').all().some((c) => c.name === 'original_applied')) {
   db.exec('ALTER TABLE content_imports ADD COLUMN original_applied INTEGER NOT NULL DEFAULT 0');
 }
@@ -113,7 +119,11 @@ function importBundledNovels({ log = console.log } = {}) {
             seo_description = CASE WHEN seo_description = '' THEN ? ELSE seo_description END WHERE id = ?`).run(d.seo_title || '', d.seo_description || '', novelId);
         }
         let added = 0;
+        const after = record?.max_number ?? -Infinity;
+        let top = after;
         for (const c of d.chapters || []) {
+          if (c.number <= after) continue; // added before (and maybe deleted on purpose since)
+          top = Math.max(top, c.number);
           if (db.prepare('SELECT 1 FROM chapters WHERE novel_id = ? AND number = ?').get(novelId, c.number)) continue;
           const html = chapterHtml(c);
           const publishAt = c.publish_at ? Math.floor(new Date(c.publish_at).getTime() / 1000) || null : null;
@@ -123,6 +133,7 @@ function importBundledNovels({ log = console.log } = {}) {
         if (added) db.prepare('UPDATE novels SET updated_at = unixepoch() WHERE id = ?').run(novelId);
         db.prepare(`INSERT INTO content_imports (package, novel_id, title, chapters) VALUES (?, ?, ?, ?)
           ON CONFLICT(package) DO UPDATE SET chapters = chapters + excluded.chapters, updated_at = unixepoch()`).run(pkg.name, novelId, d.title, added);
+        if (Number.isFinite(top)) db.prepare('UPDATE content_imports SET max_number = ? WHERE package = ?').run(top, pkg.name);
         if (d.original) db.prepare('UPDATE content_imports SET original_applied = 1 WHERE package = ?').run(pkg.name);
         if (!record) changes.push(`Added “${d.title}” (${added} chapters)`);
         else if (added) changes.push(`Added ${added} new chapter${added === 1 ? '' : 's'} to “${d.title}”`);

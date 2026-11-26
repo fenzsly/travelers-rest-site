@@ -58,5 +58,14 @@
 <% if (pager.pages > 1) { %>
   <div class="pager"><% for (let p = 1; p <= pager.pages; p++) { %><a class="<%= p === pager.current ? 'on' : '' %>" href="?page=<%= p %>"><%= p %></a><% } %></div>
 <% } %>
+<section class="card danger-zone">
+  <h2>⚠ Danger zone</h2>
+  <p>Delete <strong>every chapter</strong> of “<%= novel.title %>” (all <%= novel.chapter_count %>, including scheduled ones), with their comments, reactions and error reports. The novel itself, its cover, ratings and reviews stay. This can’t be undone, so download a backup first under 🔄 Update &amp; backup if you might want them back.</p>
+  <form method="post" action="<%= A(`/novels/${novel.id}/chapters/delete-all`) %>" class="inline-form" onsubmit="return this.confirm.value === 'DELETE' || (alert('Type DELETE in capitals to confirm.'), false)">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input name="confirm" placeholder="Type DELETE to confirm" autocomplete="off" required pattern="DELETE" style="max-width: 220px">
+    <button class="btn btn-danger" type="submit">🗑 Delete all <%= novel.chapter_count %> chapters</button>
+  </form>
+</section>
 <% } %>
 <%- include('partials/bottom') %>

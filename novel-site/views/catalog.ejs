@@ -8,24 +8,93 @@
           <% if (search) { %>Search results for “<%= search %>”<% } else if (tag) { %>Tagged #<%= tag %><% } else if (activeGenre) { %><%= activeGenre.name %> novels<% } else if (sort === 'trending') { %>Trending this week<% } else if (sort === 'popular') { %>Most popular<% } else { %>Novel list<% } %>
           <span class="muted small"><%= pager.total %> found</span>
         </h1>
-        <form class="filters" method="get" action="/novels">
-          <input type="search" name="q" value="<%= search %>" placeholder="Title, author, tag…">
-          <select name="genre">
-            <option value="">All genres</option>
-            <% genres.forEach((g) => { %><option value="<%= g.slug %>" <%= g.slug === genre ? 'selected' : '' %>><%= g.name %></option><% }) %>
-          </select>
-          <select name="status">
-            <option value="">Any status</option>
-            <% Object.entries(u.STATUS_LABELS).forEach(([k, v]) => { %><option value="<%= k %>" <%= k === status ? 'selected' : '' %>><%= v %></option><% }) %>
-          </select>
-          <select name="sort">
-            <% [['updated','Last updated'],['trending','Trending (7 days)'],['month','Popular this month'],['popular','Most viewed (all time)'],['rating','Top rated'],['new','Newest'],['chapters','Most chapters'],['title','Title A–Z']].forEach(([k, v]) => { %>
-              <option value="<%= k %>" <%= k === sort ? 'selected' : '' %>><%= v %></option>
-            <% }) %>
-          </select>
-          <% if (tag) { %><input type="hidden" name="tag" value="<%= tag %>"><% } %>
-          <button class="btn btn-accent" type="submit">Filter</button>
+        <% const f = finder; %>
+        <form class="finder" method="get" action="/novels" id="finder">
+          <div class="finder-main">
+            <input type="search" name="q" value="<%= search %>" placeholder="Novel name, other/raw name or author…" aria-label="Search">
+            <button class="btn btn-accent" type="submit">🔎 Search</button>
+          </div>
+          <label class="finder-check"><input type="checkbox" name="desc" value="1" <%= f.descOnly ? 'checked' : '' %>> Search the description only</label>
+          <details class="finder-more" <%= f.advanced || status || f.gIn.length || tag ? 'open' : '' %>>
+            <summary>⚙ Advanced search</summary>
+            <div class="finder-grid">
+              <label>Order by
+                <select name="sort"><% Object.entries(f.SORT_LABELS).forEach(([k, v]) => { %><option value="<%= k %>" <%= k === sort ? 'selected' : '' %>><%= v %></option><% }) %></select>
+              </label>
+              <div class="finder-field"><span>Order</span>
+                <div class="seg-pick">
+                  <label><input type="radio" name="dir" value="" <%= !query.dir ? 'checked' : '' %>><span>Default</span></label>
+                  <label><input type="radio" name="dir" value="desc" <%= query.dir === 'desc' ? 'checked' : '' %>><span>Descending</span></label>
+                  <label><input type="radio" name="dir" value="asc" <%= query.dir === 'asc' ? 'checked' : '' %>><span>Ascending</span></label>
+                </div>
+              </div>
+              <div class="finder-field finder-wide"><span>Status</span>
+                <div class="seg-pick">
+                  <label><input type="radio" name="status" value="" <%= !status ? 'checked' : '' %>><span>All</span></label>
+                  <% Object.entries(u.STATUS_LABELS).forEach(([k, v]) => { %><label><input type="radio" name="status" value="<%= k %>" <%= k === status ? 'checked' : '' %>><span><%= v %></span></label><% }) %>
+                </div>
+              </div>
+              <div class="finder-field"><span>Number filter</span>
+                <div class="finder-row">
+                  <select name="stat" aria-label="What to count"><% Object.entries(f.STATS).forEach(([k, v]) => { %><option value="<%= k %>" <%= k === f.stat ? 'selected' : '' %>><%= v %></option><% }) %></select>
+                  <input type="number" name="smin" min="0" placeholder="Min" value="<%= f.smin ?? '' %>" aria-label="Minimum">
+                  <input type="number" name="smax" min="0" placeholder="Max" value="<%= f.smax ?? '' %>" aria-label="Maximum">
+                </div>
+              </div>
+              <label>Added
+                <select name="age"><option value="">Any time</option><% Object.entries(f.AGES).forEach(([k, v]) => { %><option value="<%= k %>" <%= Number(k) === f.age ? 'selected' : '' %>><%= v %></option><% }) %></select>
+              </label>
+              <label>Minimum rating
+                <select name="rating"><option value="">Any</option><% [4.5, 4, 3.5, 3, 2, 1].forEach((r) => { %><option value="<%= r %>" <%= r === f.minRating ? 'selected' : '' %>><%= r %>★ and up</option><% }) %></select>
+              </label>
+              <label>Minimum reviews
+                <select name="reviews"><option value="">Any</option><% [1, 3, 5, 10, 25].forEach((r) => { %><option value="<%= r %>" <%= r === f.minReviews ? 'selected' : '' %>><%= r %>+</option><% }) %></select>
+              </label>
+              <label class="finder-check finder-wide"><input type="checkbox" name="original" value="1" <%= f.original ? 'checked' : '' %>> Original works only</label>
+            </div>
+            <div class="finder-field finder-genres">
+              <span>Genres <small class="muted">tap once to include ✓, twice to exclude ✕</small></span>
+              <div class="seg-pick seg-small">
+                <label><input type="radio" name="gmode" value="and" <%= f.gMode === 'and' ? 'checked' : '' %>><span>Must have all</span></label>
+                <label><input type="radio" name="gmode" value="or" <%= f.gMode === 'or' ? 'checked' : '' %>><span>Any of them</span></label>
+              </div>
+              <div class="genre-pick">
+                <% genres.forEach((g) => { const st = f.gIn.includes(g.slug) ? 'in' : f.gOut.includes(g.slug) ? 'out' : ''; %>
+                  <span class="gp <%= st %>" data-slug="<%= g.slug %>" role="button" tabindex="0" aria-label="<%= g.name %>">
+                    <input type="checkbox" name="g" value="<%= g.slug %>" <%= st === 'in' ? 'checked' : '' %> hidden>
+                    <input type="checkbox" name="gx" value="<%= g.slug %>" <%= st === 'out' ? 'checked' : '' %> hidden>
+                    <%= g.name %>
+                  </span>
+                <% }) %>
+              </div>
+            </div>
+            <div class="finder-grid">
+              <label>Tags to include <input name="tag" value="<%= tag %>" placeholder="e.g. system, revenge"></label>
+              <label>Tags to exclude <input name="tagx" value="<%= f.tagx %>" placeholder="e.g. harem"></label>
+            </div>
+            <div class="finder-actions">
+              <button class="btn btn-accent" type="submit">🔎 Show results</button>
+              <a class="btn" href="/novels">Clear</a>
+            </div>
+          </details>
         </form>
+        <script>
+          // Genres: neutral → include → exclude → neutral.
+          document.querySelectorAll('#finder .gp').forEach(function (el) {
+            var inc = el.querySelector('input[name=g]'), exc = el.querySelector('input[name=gx]');
+            function cycle() {
+              if (inc.checked) { inc.checked = false; exc.checked = true; el.className = 'gp out'; }
+              else if (exc.checked) { exc.checked = false; el.className = 'gp'; }
+              else { inc.checked = true; el.className = 'gp in'; }
+            }
+            el.addEventListener('click', cycle);
+            el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycle(); } });
+          });
+          // Don't send empty fields (keeps result links short and shareable).
+          document.getElementById('finder').addEventListener('submit', function () {
+            this.querySelectorAll('input, select').forEach(function (i) { if ((i.type !== 'checkbox' && i.type !== 'radio' && !i.value) || (i.type === 'radio' && i.checked && !i.value)) i.disabled = true; });
+          });
+        </script>
         <% if (!novels.length) { %><div class="empty">Nothing matches those filters.</div><% } %>
         <div class="story-list">
           <% novels.forEach((n) => { %><%- include('partials/story-card', { n, sort }) %><% }) %>

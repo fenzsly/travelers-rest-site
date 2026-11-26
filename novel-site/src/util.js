@@ -51,7 +51,8 @@ function paginate(total, page, perPage) {
 function withQuery(query, overrides) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries({ ...query, ...overrides })) {
-    if (v !== undefined && v !== null && v !== '') params.set(k, v);
+    if (Array.isArray(v)) v.filter((x) => x !== '').forEach((x) => params.append(k, x)); // repeated (e.g. several genres)
+    else if (v !== undefined && v !== null && v !== '') params.set(k, v);
   }
   const s = params.toString();
   return s ? `?${s}` : '';

@@ -476,6 +476,15 @@ function createAdminApp({ base = '/admin', publicUrl = '', mounted = false } = {
   });
 
   // Inline title/number edits and bulk actions from the chapter table (JSON).
+  app.post('/novels/:id/chapters/delete-all', loadNovel, (req, res) => {
+    if (req.body.confirm !== 'DELETE') throw fail(400, 'Type DELETE in capitals to confirm.');
+    const n = Number(db.prepare('DELETE FROM chapters WHERE novel_id = ?').run(req.novel.id).changes);
+    q.touchNovel.run(req.novel.id);
+    security.log(req, 'chapters_deleted', { userId: req.user.id, username: req.user.username, detail: `${n} chapters of “${req.novel.title}”` });
+    req.flash('ok', `Deleted all ${n} chapters of “${req.novel.title}”. The novel itself is still here, ready for new uploads.`);
+    res.redirect(A(`/novels/${req.novel.id}/chapters`));
+  });
+
   app.post('/novels/:id/chapters/bulk', loadNovel, (req, res) => {
     const ids = [].concat(req.body.ids || []).map(Number).filter(Number.isInteger);
     const owned = (id) => db.prepare('SELECT id FROM chapters WHERE id = ? AND novel_id = ?').get(id, req.novel.id);
@@ -1257,6 +1266,10 @@ function createAdminApp({ base = '/admin', publicUrl = '', mounted = false } = {
         return t === require('./about').DEFAULT_ABOUT.trim() ? '' : t;
       })(),
       about_description: String(req.body.about_description || '').trim().slice(0, 300),
+      ...Object.fromEntries([['terms_body', 'DEFAULT_TERMS'], ['copyright_body', 'DEFAULT_COPYRIGHT']].map(([k, d]) => {
+        const t = String(req.body[k] || '').replace(/\r\n?/g, '\n').trim().slice(0, 40000);
+        return [k, t === require('./about')[d].trim() ? '' : t]; // unchanged built-in text is stored as empty
+      })),
     });
     // Public novels: everything not ticked stays hidden from guests (members only).
     if (req.body.novel_visibility === '1') {

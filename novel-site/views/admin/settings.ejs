@@ -29,6 +29,11 @@
   </details>
   <label class="field">Description for Google <span class="hint">The short text under the page in search results (up to 300 characters). Empty = a standard one.</span><input name="about_description" value="<%= settings.about_description %>" maxlength="300"></label>
 
+  <h2 id="legal-pages">Terms of Service &amp; Copyright pages</h2>
+  <p class="hint" style="margin-top: 0">Shown at <a href="<%= site('/terms') %>" target="_blank" rel="noopener">/terms</a> and <a href="<%= site('/copyright') %>" target="_blank" rel="noopener">/copyright</a>, linked in the footer. Same formatting as the About page. Clear a box and save to go back to the built-in text. These are a starting point, not legal advice.</p>
+  <label class="field">Terms of Service<textarea name="terms_body" rows="14" class="mono" maxlength="40000"><%= settings.terms_body || about.DEFAULT_TERMS %></textarea></label>
+  <label class="field">Copyright &amp; DMCA policy<textarea name="copyright_body" rows="14" class="mono" maxlength="40000"><%= settings.copyright_body || about.DEFAULT_COPYRIGHT %></textarea></label>
+
   <h2 id="public-novels">Public novels</h2>
   <p class="hint" style="margin-top: 0">Novels are <strong>hidden by default</strong>: guests don’t see them anywhere on the site (home page, browse, search); signed-in accounts see everything. Hidden novels <strong>stay on Google</strong>, and anyone with a link (for example from a Google search) can still read them. Tick the novels guests should see on the site. New novels start hidden.</p>
   <input type="hidden" name="novel_visibility" value="1">

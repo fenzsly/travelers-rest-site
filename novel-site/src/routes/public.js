@@ -120,57 +120,112 @@ router.get('/', (req, res) => {
   });
 });
 
-// ---------- Catalog / search ----------
+// ---------- Catalog / search (Novel Finder) ----------
+// Sort keys → [SQL expression, default direction]. Every list can also be turned around with dir=asc|desc.
 const SORTS = {
-  updated: 'last_release DESC',
-  trending: 'views_week DESC, n.views DESC',
-  month: 'views_month DESC, n.views DESC',
-  popular: 'n.views DESC',
-  rating: 'rating IS NULL, rating DESC, rating_count DESC',
-  new: 'n.created_at DESC',
-  chapters: 'chapter_count DESC',
-  title: 'n.title COLLATE NOCASE ASC',
+  updated: ['last_release', 'desc'],
+  new: ['n.created_at', 'desc'],
+  random: ['RANDOM()', ''],
+  daily: ['views_today', 'desc'],
+  trending: ['views_week', 'desc'],
+  month: ['views_month', 'desc'],
+  popular: ['n.views', 'desc'],
+  title: ['n.title COLLATE NOCASE', 'asc'],
+  readers: ['readers', 'desc'],
+  chapters: ['chapter_count', 'desc'],
+  rating: ['rating', 'desc'],
+  reviews: ['review_count', 'desc'],
 };
+const SORT_LABELS = {
+  updated: 'Update date', new: 'Addition date', random: 'Random', daily: 'Daily views', trending: 'Weekly views', month: 'Monthly views',
+  popular: 'All-time views', title: 'Name', readers: 'Readers', chapters: 'Chapters', rating: 'Rating', reviews: 'Reviews',
+};
+// Numbers you can filter by ("between min and max").
+const STATS = { chapters: 'Chapters', views: 'Views', readers: 'Readers', reviews: 'Reviews' };
+const STAT_COLUMNS = { chapters: 'chapter_count', views: 'views', readers: 'readers', reviews: 'review_count' };
+const AGES = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 3 months', 365: 'Last year' };
+const list = (v) => [].concat(v ?? []).flatMap((x) => String(x).split(',')).map((x) => x.trim()).filter(Boolean).slice(0, 40);
 
 router.get('/novels', (req, res) => {
   const where = [listed(req)];
   const params = [];
-  const search = String(req.query.q || '').trim();
+  const outer = [];
+  const outerParams = [];
+  const search = String(req.query.q || '').trim().slice(0, 200);
+  const descOnly = req.query.desc === '1';
   if (search) {
-    where.push('(n.title LIKE ? OR n.alt_titles LIKE ? OR n.author LIKE ? OR n.tags LIKE ?)');
     const like = `%${search}%`;
-    params.push(like, like, like, like);
+    if (descOnly) { where.push('n.description LIKE ?'); params.push(like); } else {
+      where.push('(n.title LIKE ? OR n.alt_titles LIKE ? OR n.author LIKE ? OR n.tags LIKE ?)');
+      params.push(like, like, like, like);
+    }
   }
-  const genre = String(req.query.genre || '');
-  if (genre) {
-    where.push('EXISTS (SELECT 1 FROM novel_genres ng JOIN genres g ON g.id = ng.genre_id WHERE ng.novel_id = n.id AND g.slug = ?)');
-    params.push(genre);
-  }
-  const status = String(req.query.status || '');
-  if (STATUS_LABELS[status]) {
-    where.push('n.status = ?');
-    params.push(status);
-  }
-  const tag = String(req.query.tag || '').trim();
-  if (tag) {
-    where.push("(',' || REPLACE(LOWER(n.tags), ', ', ',') || ',') LIKE ?");
-    params.push(`%,${tag.toLowerCase()},%`);
-  }
-  const sort = SORTS[req.query.sort] ? req.query.sort : 'updated';
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const total = db.prepare(`SELECT COUNT(*) AS c FROM novels n ${whereSql}`).get(...params).c;
-  const pager = paginate(total, Number(req.query.page), PER_PAGE);
-  const novels = db.prepare(`SELECT ${NOVEL_COLUMNS} FROM novels n ${whereSql} ORDER BY ${SORTS[sort]} LIMIT ? OFFSET ?`)
-    .all(...params, PER_PAGE, pager.offset);
+  // Genres: include (all or any of them) and exclude. The old single ?genre= still works.
   const genres = q.allGenres.all();
-  const activeGenre = genres.find((g) => g.slug === genre);
+  const known = new Set(genres.map((g) => g.slug));
+  const gIn = [...new Set([...list(req.query.g), ...list(req.query.genre)])].filter((g) => known.has(g));
+  const gOut = list(req.query.gx).filter((g) => known.has(g) && !gIn.includes(g));
+  const gMode = req.query.gmode === 'or' ? 'or' : 'and';
+  const hasGenre = 'EXISTS (SELECT 1 FROM novel_genres ng JOIN genres g ON g.id = ng.genre_id WHERE ng.novel_id = n.id AND g.slug = ?)';
+  if (gIn.length) {
+    if (gMode === 'or') where.push(`(${gIn.map(() => hasGenre).join(' OR ')})`);
+    else gIn.forEach(() => where.push(hasGenre));
+    params.push(...gIn);
+  }
+  for (const g of gOut) { where.push(`NOT ${hasGenre}`); params.push(g); }
+  const status = String(req.query.status || '');
+  if (STATUS_LABELS[status]) { where.push('n.status = ?'); params.push(status); }
+  // Tags: include (all) / exclude, comma separated.
+  const tagExpr = "(',' || REPLACE(LOWER(n.tags), ', ', ',') || ',') LIKE ?";
+  const tags = list(req.query.tag).map((t) => t.toLowerCase());
+  const tagsOut = list(req.query.tagx).map((t) => t.toLowerCase());
+  for (const t of tags) { where.push(tagExpr); params.push(`%,${t},%`); }
+  for (const t of tagsOut) { where.push(`NOT ${tagExpr}`); params.push(`%,${t},%`); }
+  const tag = tags.join(', ');
+  const tagx = tagsOut.join(', ');
+  const original = req.query.original === '1';
+  if (original) where.push('n.is_original = 1');
+  const age = AGES[req.query.age] ? Number(req.query.age) : 0;
+  if (age) { where.push('n.created_at >= unixepoch() - ?'); params.push(age * 86400); }
+  // Number filters and minimums work on computed values, so they go on the outer query.
+  const stat = STATS[req.query.stat] ? req.query.stat : 'chapters';
+  const smin = req.query.smin === '' || req.query.smin === undefined ? null : Math.max(0, Math.floor(Number(req.query.smin)) || 0);
+  const smax = req.query.smax === '' || req.query.smax === undefined ? null : Math.max(0, Math.floor(Number(req.query.smax)) || 0);
+  if (smin !== null) { outer.push(`${STAT_COLUMNS[stat]} >= ?`); outerParams.push(smin); }
+  if (smax !== null) { outer.push(`${STAT_COLUMNS[stat]} <= ?`); outerParams.push(smax); }
+  const minRating = [1, 2, 3, 3.5, 4, 4.5].includes(Number(req.query.rating)) ? Number(req.query.rating) : 0;
+  if (minRating) { outer.push('rating >= ?'); outerParams.push(minRating); }
+  const minReviews = [1, 3, 5, 10, 25].includes(Number(req.query.reviews)) ? Number(req.query.reviews) : 0;
+  if (minReviews) { outer.push('review_count >= ?'); outerParams.push(minReviews); }
+
+  const sort = SORTS[req.query.sort] ? req.query.sort : 'updated';
+  const [expr, defDir] = SORTS[sort];
+  const dir = req.query.dir === 'asc' || req.query.dir === 'desc' ? req.query.dir : defDir;
+  const DIR = dir === 'asc' ? 'ASC' : 'DESC';
+  const orderBy = sort === 'random' ? 'RANDOM()' : sort === 'rating'
+    ? `rating IS NULL, rating ${DIR}, rating_count ${DIR}` : `${expr} ${DIR}, n_id DESC`;
+  const inner = `SELECT ${NOVEL_COLUMNS}, n.id AS n_id,
+      (SELECT COALESCE(SUM(d.views), 0) FROM novel_views_daily d WHERE d.novel_id = n.id AND d.day = date('now')) AS views_today,
+      (SELECT COUNT(*) FROM bookmarks b WHERE b.novel_id = n.id) AS readers,
+      (SELECT COUNT(*) FROM reviews rv WHERE rv.novel_id = n.id) AS review_count
+    FROM novels n WHERE ${where.join(' AND ')}`;
+  const outerSql = outer.length ? `WHERE ${outer.join(' AND ')}` : '';
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM (${inner}) n ${outerSql}`).get(...params, ...outerParams).c;
+  const pager = paginate(total, Number(req.query.page), PER_PAGE);
+  // The outer query keeps the alias "n", so sort expressions like n.title work on it too.
+  const novels = db.prepare(`SELECT * FROM (${inner}) n ${outerSql} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
+    .all(...params, ...outerParams, PER_PAGE, pager.offset);
+  const activeGenre = gIn.length === 1 && !gOut.length ? genres.find((g) => g.slug === gIn[0]) : null;
+  const genre = activeGenre ? activeGenre.slug : '';
+  const advanced = Boolean(descOnly || gOut.length || gIn.length > 1 || tagx || original || age || smin !== null || smax !== null || minRating || minReviews || req.query.dir || sort === 'random');
   const site = getSettings().site_name;
-  // Genre listings are worth indexing; search results, tag and status filters and re-sorted lists are not.
-  const indexable = !search && !tag && !status && (sort === 'updated' || sort === 'popular' || sort === 'trending');
+  // Plain genre listings are worth indexing; searches, filters and re-sorted lists are not.
+  const indexable = !search && !tag && !status && !advanced && (sort === 'updated' || sort === 'popular' || sort === 'trending');
   const pageUrl = (p) => `${res.locals.baseUrl}/novels${new URLSearchParams(Object.entries({ genre, sort: sort === 'updated' ? '' : sort, page: p > 1 ? p : '' }).filter(([, v]) => v)).toString().replace(/^(.)/, '?$1')}`;
   const label = activeGenre ? `${activeGenre.name} Novels` : sort === 'trending' ? 'Trending Novels' : sort === 'popular' ? 'Most Popular Novels' : 'All Novels';
   res.render('catalog', {
     novels, pager, genres, search, genre, status, sort, tag, activeGenre,
+    finder: { descOnly, gIn, gOut, gMode, tagx, original, age, stat, smin, smax, minRating, minReviews, dir, advanced, SORT_LABELS, STATS, AGES },
     seo: {
       title: search ? `Search: ${search} | ${site}` : `${label}${pager.current > 1 ? ` (page ${pager.current})` : ''} — Read Online | ${site}`,
       description: activeGenre
@@ -716,6 +771,8 @@ ${urlTag(`${base}/`, latest)}
 ${urlTag(`${base}/novels`, latest)}
 ${urlTag(`${base}/about`, null)}
 ${urlTag(`${base}/contact`, null)}
+${urlTag(`${base}/terms`, null)}
+${urlTag(`${base}/copyright`, null)}
 ${genres.map((g) => urlTag(`${base}/novels?genre=${g.slug}`, null)).join('\n')}
 ${novels.map((n) => urlTag(`${base}/novel/${n.slug}`, n.lastmod,
     n.cover ? `<image:image><image:loc>${xmlEscape(`${base}/uploads/covers/${n.cover}`)}</image:loc></image:image>` : '')).join('\n')}
@@ -826,6 +883,19 @@ router.get('/about', (req, res) => {
 
 // IndexNow key file (proves to search engines that notifications really come from this site).
 router.get('/indexnow-key.txt', (req, res) => res.type('text/plain').send(require('../indexnow').key()));
+
+// Terms of Service and Copyright & DMCA policy (text editable in Admin → Site settings).
+for (const [path, key, title, fallback] of [['/terms', 'terms_body', 'Terms of Service', 'DEFAULT_TERMS'], ['/copyright', 'copyright_body', 'Copyright & DMCA policy', 'DEFAULT_COPYRIGHT']]) {
+  router.get(path, (req, res) => {
+    const about = require('../about');
+    const s = getSettings();
+    res.render('legal', {
+      heading: title,
+      html: about.renderText(s[key] || about[fallback], { baseUrl: res.locals.baseUrl }),
+      seo: { title: `${title} | ${s.site_name}`, description: `${title} for ${s.site_name}.`, canonical: `${res.locals.baseUrl}${path}` },
+    });
+  });
+}
 
 router.get('/privacy', (req, res) => {
   res.render('privacy', { seo: { title: `Privacy policy | ${getSettings().site_name}`, canonical: `${res.locals.baseUrl}/privacy` } });

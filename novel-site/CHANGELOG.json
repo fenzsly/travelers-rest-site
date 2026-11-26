@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-11-26-finder-terms-deleteall",
+    "date": "2026-11-26",
+    "title": "Novel Finder, Terms & Copyright pages, delete all chapters",
+    "changes": [
+      "Fixed words being split across two lines in chapters (mostly on phones). Whole words now always move to the next line.",
+      "New Novel Finder on the Novels page: search by name, other/raw name or author, or the description only; order by addition date, update date, random, daily/weekly/monthly/all-time views, name, readers, chapters, rating or reviews (ascending or descending); filter by status, chapter/view/reader/review counts, how recently it was added, minimum rating and reviews, original works, genres to include or exclude (all or any), and tags to include or exclude.",
+      "New Terms of Service (/terms) and Copyright & DMCA (/copyright) pages, linked in the footer and editable under Site settings.",
+      "Each novel's Chapters page has a Danger zone button to delete all its chapters at once (type DELETE to confirm). Chapters deleted from a bundled novel no longer come back after an update."
+    ]
+  },
+  {
     "id": "2026-11-26-googlebot-never-blocked",
     "date": "2026-11-26",
     "title": "Google's crawler is never turned away",

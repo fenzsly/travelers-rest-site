@@ -29,6 +29,8 @@ const DEFAULTS = {
   about_title: '',
   about_body: '',
   about_description: '',
+  terms_body: '', // Terms of Service page (empty = built-in text)
+  copyright_body: '', // Copyright & DMCA page (empty = built-in text)
   // --- Email ---
   require_email: '0', // '1' = an email address is required to sign up
   // --- Anti-scraping (Admin → Anti-scraping). anti_scraping is the master switch for everything below. ---
